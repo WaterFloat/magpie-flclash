@@ -12,10 +12,25 @@
 - 核心以 detached 进程运行，Magpie 插件宿主重载不会杀掉它；15 秒看门狗在进程意外退出时自动重启。
 
 ## 安装
+
+**从 GitHub 安装（推荐）**：
+
 ```bash
-magpie plugin add /path/to/magpie-flclash
+magpie plugin add github:你的用户名/magpie-flclash
 ```
-如果 Magpie 已经在运行，需要在插件管理里把本插件关闭再打开（或重启 Magpie）以加载宿主。
+
+把 `你的用户名` 换成仓库所有者。安装后如果 Magpie 已经在运行，在插件管理里把本插件关闭再打开（或重启 Magpie）以加载宿主。
+
+**从本地目录安装（开发调试）**：
+
+```bash
+git clone https://github.com/你的用户名/magpie-flclash.git
+magpie plugin add ./magpie-flclash
+```
+
+**要求**：macOS arm64（内置 mihomo 仅提供该架构）。其他系统可自行把兼容的 `mihomo` 二进制放到 `bin/` 后安装。
+
+安装后打开 Magpie 的插件页面「FlClash 代理」，添加订阅链接或粘贴 YAML 即可开始使用（不会预置任何订阅）。
 
 ## 插件配置（可选）
 ```bash
