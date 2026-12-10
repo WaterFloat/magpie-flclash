@@ -1,0 +1,14 @@
+# 运行时生成的文件，含本地节点/配置/路径等隐私数据，切勿提交
+page/state.js
+
+# 插件运行时数据目录（若被放入仓库）
+runtime/
+state.json
+core-info.json
+cache.db
+*.log
+
+# 系统/编辑器杂项
+.DS_Store
+*.swp
+node_modules/

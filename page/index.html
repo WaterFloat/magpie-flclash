@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="zh">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>代理中心</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="_magpie/bridge.js"></script>
+  <script src="app.js" defer></script>
+</head>
+<body>
+<main id="app">
+  <header class="fc-head">
+    <div class="fc-brand">
+      <h1>代理中心</h1>
+      <p class="fc-sub">Magpie 内置 FlClash 代理 · 规则分流 · 节点切换</p>
+    </div>
+    <div class="fc-head-right">
+      <span id="badge" class="fc-chip">载入中…</span>
+      <button type="button" class="fc-btn" data-cmd="status" title="刷新状态">↻ 刷新</button>
+    </div>
+  </header>
+
+  <div id="banner" class="fc-banner" hidden></div>
+
+  <nav class="fc-tabs">
+    <button type="button" class="fc-tab active" data-tab="overview">概览</button>
+    <button type="button" class="fc-tab" data-tab="profiles">配置</button>
+    <button type="button" class="fc-tab" data-tab="nodes">节点</button>
+    <button type="button" class="fc-tab" data-tab="logs">日志</button>
+  </nav>
+
+  <section id="tab-overview" class="fc-tabpane active">
+    <div class="fc-row">
+      <div class="fc-card">
+        <span class="fc-label">核心</span>
+        <strong id="coreState" class="fc-value">—</strong>
+        <span id="coreVersion" class="fc-note"></span>
+      </div>
+      <div class="fc-card">
+        <span class="fc-label">模式</span>
+        <strong id="modeValue" class="fc-value">—</strong>
+        <div class="fc-seg" id="modeSeg">
+          <button type="button" data-mode="rule">规则</button>
+          <button type="button" data-mode="global">全局</button>
+          <button type="button" data-mode="direct">直连</button>
+        </div>
+      </div>
+      <div class="fc-card">
+        <span class="fc-label">当前配置</span>
+        <strong id="profileValue" class="fc-value">—</strong>
+        <span id="portValue" class="fc-note"></span>
+      </div>
+      <div class="fc-card">
+        <span class="fc-label">实时流量</span>
+        <strong id="trafficValue" class="fc-value">—</strong>
+        <span id="totalValue" class="fc-note"></span>
+      </div>
+    </div>
+
+    <div class="fc-current" id="currentNodes">
+      <span class="fc-current-icon">◉</span>
+      <span class="fc-current-text">代理：<strong id="currentNodeName">—</strong></span>
+      <span class="fc-current-src" id="currentNodeSrc"></span>
+    </div>
+
+    <div class="fc-row fc-row-actions">
+      <button type="button" class="fc-btn primary" data-cmd="core.start">启动</button>
+      <button type="button" class="fc-btn" data-cmd="core.stop">停止</button>
+      <button type="button" class="fc-btn" data-cmd="core.restart">重启</button>
+    </div>
+
+    <div class="fc-settings">
+      <label class="fc-switch">
+        <input type="checkbox" id="takeOver"><i></i><span>接管 Magpie 全局代理</span>
+      </label>
+      <label class="fc-switch">
+        <input type="checkbox" id="autoStart"><i></i><span>启动时自动连接</span>
+      </label>
+      <p class="fc-note" id="proxyLine">Magpie 代理：—</p>
+      <p class="fc-note">关闭"接管"会恢复你原来的 Magpie 代理设置，不影响其他插件。</p>
+      <details class="fc-help">
+        <summary>只想让部分供应商走代理？</summary>
+        <div class="fc-help-body">
+          <p>不必全局接管。在 Magpie「供应商」页编辑某个供应商，「连接 → 代理」选 <b>自定义</b>，填 <code>http://127.0.0.1:18090</code> 并保存；其余供应商保持「全局代理」或「直连」。</p>
+          <p>配合方式二选一：</p>
+          <ul>
+            <li>取消本页「接管」，全局代理即直连，只给需要的供应商填自定义地址。</li>
+            <li>或保持「接管」，只给需要直连的供应商单独选「直连」。</li>
+          </ul>
+          <p class="fc-note">这是供应商级设置，同一供应商下的多个账号共用一个代理。选「自定义」后本插件核心须保持运行（端口 18090），否则该供应商请求会失败。</p>
+        </div>
+      </details>
+    </div>
+  </section>
+
+  <section id="tab-profiles" class="fc-tabpane">
+    <div class="fc-form">
+      <label>订阅名称 <input type="text" id="pfName" placeholder="可选"></label>
+      <label>订阅链接 <input type="text" id="pfUrl" placeholder="https://..."></label>
+      <label>或粘贴 YAML <textarea id="pfContent" rows="3" placeholder="proxies: ..."></textarea></label>
+      <button type="button" class="fc-btn primary" id="pfAdd">添加配置</button>
+    </div>
+    <div id="pfList" class="fc-list"></div>
+  </section>
+
+  <section id="tab-nodes" class="fc-tabpane">
+    <div class="fc-bar">
+      <label>分组 <select id="groupSelect"></select></label>
+      <button type="button" class="fc-btn" id="testGroup"><span class="fc-spin" aria-hidden="true"></span><span id="testGroupLabel">测速全部分组</span></button>
+    </div>
+    <div id="nodeList" class="fc-list"></div>
+  </section>
+
+  <section id="tab-logs" class="fc-tabpane">
+    <pre id="logs" class="fc-logs"></pre>
+  </section>
+
+  <p class="fc-foot">基于 dsh-flclash (GPL-3.0) · mihomo 核心仅监听 127.0.0.1 · 不改系统代理/TUN</p>
+</main>
+</body>
+</html>
