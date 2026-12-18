@@ -60,7 +60,34 @@ Magpie 支持为**每个供应商单独指定代理**，不一定要全局接管
 - 这是**供应商级别**的设置，同一供应商下的多个账号共用一个代理，不能按账号拆分。
 - 选「自定义」后本插件核心必须保持运行（监听 18090）；插件被关闭或核心未启动会导致该供应商请求失败。
 
+## 参考来源与致谢
+
+本项目是在已有开源工作基础上的移植与再开发，特此说明来源：
+
+### 1. 直接改造自 dsh-flclash（GPL-3.0）
+- 上游：`@local/dsh-flclash`（1.1.5-local.1），一个运行在 DeepSeek Harness 内的 FlClash 风格 mihomo 插件。
+- 本插件的控制器 [lib/app.mjs](lib/app.mjs) 改编自上游 `host/app.js`，核心封装 [lib/mihomo.js](lib/mihomo.js) 改编自上游 `host/mihomo.js`。
+- 随包转发的 `bin/mihomo`、`data/*`、[lib/js-yaml.mjs](lib/js-yaml.mjs)、`LICENSE` 与上游 dsh-flclash 中的对应文件逐字节一致。
+- Magpie 宿主适配、代理接管（[lib/magpie-proxy.mjs](lib/magpie-proxy.mjs)、[index.mjs](index.mjs)）、FlClash 风格页面（`page/*`）、实时测速与概览页「当前节点」显示为本项目新增。
+
+### 2. 第三方组件（详见 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)）
+
+| 组件 | 项目 | 许可 | 在本项目中的用途 |
+|------|------|------|------------------|
+| **FlClash** | https://github.com/chen08209/FlClash | GPL-3.0 | 功能模型（订阅配置、节点选择、延迟测速）与 GeoIP/GeoSite/ASN 数据文件 |
+| **mihomo** | https://github.com/MetaCubeX/mihomo | GPL-3.0 | 内置代理核心 `bin/mihomo`（v1.19.33，macOS arm64） |
+| **js-yaml** | https://github.com/nodeca/js-yaml | MIT | 解析导入的 Clash / Mihomo YAML 配置 |
+| **规则/地理数据** | https://github.com/MetaCubeX/meta-rules-dat 、Loyalsoldier/v2ray-rules-dat、MaxMind ASN 等 | 各自许可 | `data/GeoIP.dat`、`GeoSite.dat`、`ASN.mmdb`、`geoip.metadb` |
+
+### 3. 其他参考
+- **Magpie 官方插件文档**（https://usemagpie.ai/docs/plugins）：参考了页面桥接协议（`_magpie/bridge.js`、`magpie.options.set({cmd,cmdId})`）、插件清单字段（`magpie.page.*`、`keepAlive`）以及 `magpie plugin add/on/off/options` 等 CLI 用法。
+- **FlClash 的界面交互**：概览页单条「代理：当前节点」横幅、测速按钮的「测速中…」+ 旋转动画参考了 FlClash 的展示方式。
+- 本插件的图标 [page/icon.svg](page/icon.svg) 为自绘 SVG，未使用 FlClash 的原始应用图标。
+
+### 许可
+- 本项目整体按 **GPL-3.0** 分发，完整文本见 [LICENSE](LICENSE)。
+- 如果你分发本插件或其修改版，请保留 `LICENSE` 与 `THIRD-PARTY-NOTICES.md`，并同样以 GPL-3.0 开源。
+
 ## 说明
 - 默认不修改 macOS 系统代理或 TUN 模式，只改 Magpie 自身的全局代理设置。
-- 本插件移植自 dsh-flclash（GPL-3.0），依赖 mihomo（GPL-3.0）与 js-yaml（MIT）。详见 `LICENSE` 与 `THIRD-PARTY-NOTICES.md`。
 - 配置、节点、状态、密钥保存在 `~/.config/magpie/flclash-plugin/`，不会在页面里回显密钥/订阅链接以外的敏感字段。
