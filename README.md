@@ -16,15 +16,15 @@
 **从 GitHub 安装（推荐）**：
 
 ```bash
-magpie plugin add github:你的用户名/magpie-flclash
+magpie plugin add github:WaterFloat/magpie-flclash
 ```
 
-把 `你的用户名` 换成仓库所有者。安装后如果 Magpie 已经在运行，在插件管理里把本插件关闭再打开（或重启 Magpie）以加载宿主。
+如果 Magpie 已经在运行，在插件管理里把本插件关闭再打开（或重启 Magpie）以加载宿主。
 
 **从本地目录安装（开发调试）**：
 
 ```bash
-git clone https://github.com/你的用户名/magpie-flclash.git
+git clone https://github.com/WaterFloat/magpie-flclash.git
 magpie plugin add ./magpie-flclash
 ```
 
