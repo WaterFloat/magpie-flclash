@@ -19,13 +19,10 @@
     if (busy) return;
     busy = true;
     const before = (await loadState()).generatedAt;
+    const myCmdId = Date.now() + '-' + Math.random().toString(36).slice(2, 9);
     try {
       const o = (await magpie.options.get()) || {};
-      await magpie.options.set(Object.assign({}, o, {
-        cmd,
-        args: args || undefined,
-        cmdId: Date.now() + '-' + Math.random().toString(36).slice(2, 9),
-      }));
+      await magpie.options.set(Object.assign({}, o, { cmd, args: args || undefined, cmdId: myCmdId }));
       const isLive = cmd === 'proxies.testAllLive';
       const deadline = Date.now() + (isLive ? 180000 : 12000);
       for (;;) {
@@ -33,8 +30,9 @@
         let s; try { s = await loadState(); } catch { s = null; }
         if (s && s.generatedAt) {
           S = s; render();
-          // 普通命令：状态一变就完成。测速命令：等到 testDone 标记才结束。
-          if (isLive) { if (s.last && s.last.testDone) break; }
+          // 普通命令：状态一变就完成。测速命令：等带本次 cmdId 的 testDone，
+          // 避免上一次的旧标记让新测速提前结束，或错过瞬时标记后一直转圈。
+          if (isLive) { if (s.cmdId === myCmdId && s.last && s.last.testDone) break; }
           else if (s.generatedAt !== before) break;
         }
         if (Date.now() > deadline) { S = await loadState().catch(() => S); render(); break; }
