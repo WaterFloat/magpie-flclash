@@ -124,7 +124,12 @@ async function liveTestAll(app, args, cmdId) {
       try { await app.core.testNode(name, 4000) } catch {}
       done++
       // testNode caches the delay, so the next snapshot reflects it.
-      writeStateJs(await snapshot(app, { testProgress: { group: groupName || 'all', done, total, node: name } }, '', cmdId))
+      // On the final node, publish the completion marker here so a lagging
+      // worker cannot leave state stuck at "42/42" with no testDone.
+      const last = done >= total
+        ? { testDone: { group: groupName || 'all', total } }
+        : { testProgress: { group: groupName || 'all', done, total, node: name } }
+      writeStateJs(await snapshot(app, last, '', cmdId))
     }
   }
   await Promise.all(Array.from({ length: Math.min(3, Math.max(1, total)) }, () => worker()))
@@ -137,42 +142,56 @@ async function run(options = {}) {
   let error = ''
   const cmd = options.cmd
   const cmdId = options.cmdId
-  const done = readJson(LAST_CMD, {})
-  // Multiple host processes can receive the same options.set command. Use an
-  // exclusive lock so exactly one of them executes it; the others just publish
-  // state. Without this, concurrent live tests overwrite each other's progress
-  // snapshots and the page appears to test forever.
-  const hasCommand = cmd && cmdId && done.id !== cmdId
-  const locked = hasCommand && acquireCmdLock(cmdId)
-  // A command is pending but another host is running it. Do not touch state.js
-  // at all: writing a null `last` here would erase the runner's testDone marker.
-  if (cmd && cmdId && !locked && done.id !== cmdId) return {}
-  if (locked) {
+  const isLive = cmd === 'proxies.testAllLive'
+
+  if (isLive && cmdId) {
+    // Only live tests need the cross-process lock. They publish a progress
+    // snapshot after each node, so two hosts testing at once overwrite each
+    // other's snapshots and the page appears to test forever. Ordinary commands
+    // (node/profile switches) are idempotent and must NEVER be dropped just
+    // because a test holds the lock — that made the UI feel locked up.
+    const done = readJson(LAST_CMD, {})
+    if (done.id === cmdId) {
+      // Another host already handled this exact request. Stay silent: writing
+      // a state here would erase the runner's testDone marker.
+      return {}
+    }
+    const locked = acquireCmdLock(cmdId)
+    // A concurrent host is already running this test. Do not touch state.js at
+    // all; even a null `last` would wipe the runner's progress/completion.
+    if (!locked) return {}
     try {
-      // Re-check inside the lock: another host may have completed this cmdId
-      // between our earlier read and acquiring the lock.
-      if (readJson(LAST_CMD, {}).id === cmdId) {
-        // nothing to do; another host already handled it
-      } else if (cmd === 'proxies.testAllLive') {
-        const group = String(options.args?.group || 'all')
-        last = await liveTestAll(app, options.args || {}, cmdId)
-        // Write a single stable completion snapshot carrying this cmdId. The
-        // page matches it against its own request, so a stale marker from a
-        // previous test can never end a new wait, and a missed transient state
-        // can no longer leave the button spinning until the 180s deadline.
-        last = { testDone: { group, total: last?.tested || 0 } }
-      }
-      else last = await app.handleRpc({ action: cmd, ...(options.args || {}) })
+      // Re-check inside the lock: another host may have finished between our
+      // earlier read and acquiring the lock.
+      if (readJson(LAST_CMD, {}).id === cmdId) return {}
+      const group = String(options.args?.group || 'all')
+      const result = await liveTestAll(app, options.args || {}, cmdId)
+      // One stable completion snapshot carrying this cmdId. The page only
+      // accepts a testDone whose cmdId matches its own request, so a stale
+      // marker can never end a new test, and a missed transient frame can no
+      // longer leave the button spinning until the 180s deadline.
+      last = { testDone: { group, total: result?.tested || 0 } }
     } catch (e) {
       error = String(e?.message ?? e)
-      last = cmd === 'proxies.testAllLive'
-        ? { ok: false, error: { message: error }, testDone: { group: 'all', total: 0, failed: true } }
-        : { ok: false, error: { message: error } }
+      last = {
+        ok: false,
+        error: { message: error },
+        testDone: { group: 'all', total: 0, failed: true },
+      }
     }
-    // Mark the command done while still holding the lock, so a concurrent host
-    // that acquires the lock next sees this cmdId and skips execution.
+    // Mark done while still holding the lock so a concurrent host that acquires
+    // it next sees this cmdId and skips execution.
     writeJson(LAST_CMD, { id: cmdId, at: Date.now() })
     releaseCmdLock()
+  } else {
+    // Ordinary commands run directly. They are never gated by the test lock,
+    // so switching nodes/profiles works even while a test is in progress.
+    try {
+      if (cmd) last = await app.handleRpc({ action: cmd, ...(options.args || {}) })
+    } catch (e) {
+      error = String(e?.message ?? e)
+      last = { ok: false, error: { message: error } }
+    }
   }
 
   const state = await snapshot(app, last, error, cmdId)

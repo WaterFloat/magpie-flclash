@@ -30,9 +30,16 @@
         let s; try { s = await loadState(); } catch { s = null; }
         if (s && s.generatedAt) {
           S = s; render();
-          // 普通命令：状态一变就完成。测速命令：等带本次 cmdId 的 testDone，
-          // 避免上一次的旧标记让新测速提前结束，或错过瞬时标记后一直转圈。
-          if (isLive) { if (s.cmdId === myCmdId && s.last && s.last.testDone) break; }
+          // 普通命令：状态一变就完成。测速命令：等带本次 cmdId 的完成标记。
+          // 完成有两种信号：显式 testDone，或进度 done 已到 total（多宿主写入
+          // 顺序错乱时，滞后的 42/42 进度快照可能覆盖 testDone，二者都算完成，
+          // 否则按钮会一直转到超时、节点行也一直不可点，看起来像锁死了）。
+          if (isLive) {
+            if (s.cmdId !== myCmdId || !s.last) continue;
+            const p = s.last.testProgress;
+            const doneAll = p && Number.isFinite(p.total) && Number(p.done) >= p.total;
+            if (s.last.testDone || doneAll) break;
+          }
           else if (s.generatedAt !== before) break;
         }
         if (Date.now() > deadline) { S = await loadState().catch(() => S); render(); break; }
@@ -148,7 +155,10 @@
     const box = $('nodeList');
     box.innerHTML = '';
     const prog = (S.last && S.last.testProgress) || null;
-    const testing = !!prog;
+    // 全部节点测完即退出测试态：即使最终 testDone 快照被滞后的进度快照覆盖，
+    // 节点行也能恢复可点击，不会锁死。
+    const doneAll = prog && Number.isFinite(prog.total) && Number(prog.done) >= prog.total;
+    const testing = !!prog && !doneAll;
     (group.nodes || []).forEach((n) => {
       const row = document.createElement('div');
       row.className = 'fc-node' + (n.selected ? ' selected' : '');
