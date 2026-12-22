@@ -172,13 +172,24 @@
       const row = document.createElement('div');
       row.className = 'fc-node' + (n.selected ? ' selected' : '');
       // 节点前的选择框：未选中空心、选中实心带勾（一个分组只能选一个节点）。
-      const check = document.createElement('span');
-      check.className = 'fc-node-check' + (n.selected ? ' checked' : '');
-      if (isAuto) check.classList.add('disabled');
-      check.setAttribute('role', 'radio');
-      check.setAttribute('aria-checked', n.selected ? 'true' : 'false');
-      row.appendChild(check);
+      const head = document.createElement('div');
+      head.className = 'fc-node-head';
       const name = document.createElement('span'); name.className = 'fc-node-name'; name.textContent = n.name;
+      head.appendChild(name);
+      row.appendChild(head);
+      const meta = document.createElement('div');
+      meta.className = 'fc-node-meta';
+      const type = document.createElement('span');
+      type.className = 'fc-node-type';
+      // 子组（URLTest/Selector）显示其当前选中的节点，跟 FlClash 卡片一致。
+      const child = (group.nodes || []).find((x) => x.name === n.name);
+      if (child && child.group && child.type && child.type !== 'Unknown') {
+        const subGroup = groups.find((g) => g.name === n.name);
+        type.textContent = child.type + (subGroup?.now ? '(' + subGroup.now + ')' : '');
+      } else {
+        type.textContent = n.type && n.type !== 'Unknown' ? n.type : '';
+      }
+      meta.appendChild(type);
       const d = document.createElement('span');
       const val = Number(n.delay);
       if (testing && prog.node === n.name) {
@@ -192,7 +203,27 @@
         d.className = 'fc-delay ' + (Number.isFinite(val) && val >= 0 ? delayClass(val) : '');
         d.textContent = Number.isFinite(val) && val >= 0 ? val + ' ms' : '未测';
       }
-      row.appendChild(name); row.appendChild(d);
+      meta.appendChild(d);
+      row.appendChild(meta);
+      const foot = document.createElement('div');
+      foot.className = 'fc-node-foot';
+      const check = document.createElement('span');
+      check.className = 'fc-node-check' + (n.selected ? ' checked' : '');
+      if (isAuto) check.classList.add('disabled');
+      check.setAttribute('role', 'radio');
+      check.setAttribute('aria-checked', n.selected ? 'true' : 'false');
+      foot.appendChild(check);
+      const bolt = document.createElement('span');
+      bolt.className = 'fc-node-bolt';
+      bolt.textContent = '⚡';
+      bolt.title = '单独测速';
+      bolt.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (testing) return;
+        send('proxies.test', { name: n.name });
+      });
+      foot.appendChild(bolt);
+      row.appendChild(foot);
       row.addEventListener('click', () => {
         if (testing) return;
         if (isAuto) { banner('这是自动测速分组，由内核自动选最快节点，无法手动指定。请切换到「手动」分组。'); return; }
