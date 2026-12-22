@@ -55,12 +55,16 @@ body { margin: 0; padding: 18px; color: var(--fg); font: 14px/1.5 system-ui, -ap
 .fc-node.selected { border-color: var(--accent); background: rgba(79,140,255,.08); }
 .fc-node.testing { cursor: default; animation: fcPulse 1.2s ease-in-out infinite; }
 .fc-node-check { flex: 0 0 auto; width: 20px; height: 20px; box-sizing: border-box; border: 2px solid var(--line); border-radius: 6px; display: inline-flex; align-items: center; justify-content: center; }
+.fc-node-check.disabled { opacity: .45; }
 .fc-node-check.checked { border-radius: 50%; border-color: var(--fg); background: var(--fg); }
 .fc-node-check.checked::after { content: '✓'; color: var(--card); font-size: 13px; font-weight: 700; line-height: 1; }
 .fc-node-name { flex: 1; }
 .fc-delay { font-size: 12px; }
 .fc-delay.good { color: #1a7f37; } .fc-delay.warn { color: #b8860b; } .fc-delay.bad { color: #c0392b; }
 .fc-delay.testing { color: var(--accent); }
+.fc-group-hint { margin-bottom: 10px; padding: 8px 10px; border-radius: 7px; font-size: 12px; line-height: 1.5; }
+.fc-group-hint.auto { background: rgba(255,176,0,.1); color: #b8860b; border: 1px solid rgba(255,176,0,.28); }
+.fc-group-hint.manual { background: rgba(79,140,255,.08); color: var(--accent); border: 1px solid rgba(79,140,255,.22); }
 @keyframes fcPulse {
   0%, 100% { background: transparent; border-color: var(--line); }
   50% { background: rgba(79,140,255,.18); border-color: var(--accent); }

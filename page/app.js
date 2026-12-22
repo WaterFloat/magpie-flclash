@@ -146,12 +146,21 @@
     if (!groups.length) { $('nodeList').textContent = px.running ? '正在读取节点…' : '核心未启动，先添加配置并启动。'; return; }
     groups.forEach((g) => {
       const o = document.createElement('option');
-      o.value = g.name; o.textContent = g.name + ' (' + (g.nodes || []).length + ')';
+      o.value = g.name;
+      o.textContent = g.name + ' (' + (g.nodes || []).length + ') · ' + (autoGroup(g) ? '自动' : '手动');
       sel.appendChild(o);
     });
     if (!curGroup || !groups.some((g) => g.name === curGroup)) curGroup = groups[0].name;
     sel.value = curGroup;
     const group = groups.find((g) => g.name === curGroup);
+    const isAuto = autoGroup(group);
+    const hint = $('groupHint');
+    if (hint) {
+      hint.className = 'fc-group-hint ' + (isAuto ? 'auto' : 'manual');
+      hint.textContent = isAuto
+        ? `「${group.name}」是自动测速分组，会自动选用最快的节点，不能手动指定。想手动控制请切换到标注「手动」的分组。`
+        : `「${group.name}」是手动选择分组，点击节点即可切换。`;
+    }
     const box = $('nodeList');
     box.innerHTML = '';
     const prog = (S.last && S.last.testProgress) || null;
@@ -165,6 +174,7 @@
       // 节点前的选择框：未选中空心、选中实心带勾（一个分组只能选一个节点）。
       const check = document.createElement('span');
       check.className = 'fc-node-check' + (n.selected ? ' checked' : '');
+      if (isAuto) check.classList.add('disabled');
       check.setAttribute('role', 'radio');
       check.setAttribute('aria-checked', n.selected ? 'true' : 'false');
       row.appendChild(check);
@@ -183,7 +193,11 @@
         d.textContent = Number.isFinite(val) && val >= 0 ? val + ' ms' : '未测';
       }
       row.appendChild(name); row.appendChild(d);
-      row.addEventListener('click', () => { if (!testing) send('proxies.select', { group: curGroup, name: n.name }); });
+      row.addEventListener('click', () => {
+        if (testing) return;
+        if (isAuto) { banner('这是自动测速分组，由内核自动选最快节点，无法手动指定。请切换到「手动」分组。'); return; }
+        send('proxies.select', { group: curGroup, name: n.name });
+      });
       box.appendChild(row);
     });
     if (testing) {
@@ -198,6 +212,7 @@
     b.addEventListener('click', (e) => { e.stopPropagation(); fn(); });
     return b;
   }
+  function autoGroup(g) { return !!g && ['URLTest', 'Fallback', 'Relay'].includes(g.type); }
   function esc(s) { const d = document.createElement('div'); d.textContent = String(s ?? ''); return d.innerHTML; }
 
   document.querySelectorAll('[data-cmd]').forEach((b) => b.addEventListener('click', () => send(b.dataset.cmd)));
