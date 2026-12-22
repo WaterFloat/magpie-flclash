@@ -54,6 +54,9 @@ body { margin: 0; padding: 18px; color: var(--fg); font: 14px/1.5 system-ui, -ap
 .fc-node { display: flex; gap: 10px; align-items: center; padding: 7px 10px; border: 1px solid var(--line); border-radius: 7px; cursor: pointer; transition: background .2s, border-color .2s; }
 .fc-node.selected { border-color: var(--accent); background: rgba(79,140,255,.08); }
 .fc-node.testing { cursor: default; animation: fcPulse 1.2s ease-in-out infinite; }
+.fc-node-check { flex: 0 0 auto; width: 20px; height: 20px; box-sizing: border-box; border: 2px solid var(--line); border-radius: 6px; display: inline-flex; align-items: center; justify-content: center; }
+.fc-node-check.checked { border-radius: 50%; border-color: var(--fg); background: var(--fg); }
+.fc-node-check.checked::after { content: '✓'; color: var(--card); font-size: 13px; font-weight: 700; line-height: 1; }
 .fc-node-name { flex: 1; }
 .fc-delay { font-size: 12px; }
 .fc-delay.good { color: #1a7f37; } .fc-delay.warn { color: #b8860b; } .fc-delay.bad { color: #c0392b; }

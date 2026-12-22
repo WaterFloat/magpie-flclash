@@ -162,6 +162,12 @@
     (group.nodes || []).forEach((n) => {
       const row = document.createElement('div');
       row.className = 'fc-node' + (n.selected ? ' selected' : '');
+      // 节点前的选择框：未选中空心、选中实心带勾（一个分组只能选一个节点）。
+      const check = document.createElement('span');
+      check.className = 'fc-node-check' + (n.selected ? ' checked' : '');
+      check.setAttribute('role', 'radio');
+      check.setAttribute('aria-checked', n.selected ? 'true' : 'false');
+      row.appendChild(check);
       const name = document.createElement('span'); name.className = 'fc-node-name'; name.textContent = n.name;
       const d = document.createElement('span');
       const val = Number(n.delay);
