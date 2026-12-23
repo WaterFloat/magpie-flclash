@@ -93,6 +93,12 @@
     $('proxyLine').textContent = 'Magpie 代理：' + (st.magpieProxy || '未设置') + (st.takeOverMagpie && running ? '（由本插件接管）' : '');
     $('takeOver').checked = !!st.takeOverMagpie;
     $('autoStart').checked = !!st.autoStart;
+    const toggle = $('coreToggle');
+    if (toggle) {
+      toggle.dataset.cmd = running ? 'core.stop' : 'core.start';
+      toggle.textContent = st.starting || (running && st.ready === false) ? '启动中…' : (running ? '停止' : '启动');
+      toggle.disabled = busy || st.starting || (running && st.ready === false) || (!running && !st.activeProfileId);
+    }
     document.querySelectorAll('#modeSeg button').forEach((b) => b.classList.toggle('active', b.dataset.mode === st.mode));
 
     renderProfiles();
