@@ -88,4 +88,36 @@ body { margin: 0; padding: 18px; color: var(--fg); font: 14px/1.5 system-ui, -ap
 .fc-help-body li { margin: 3px 0; }
 .fc-help-body b { color: var(--fg); }
 .fc-help-body code { padding: 1px 5px; border-radius: 4px; background: var(--card); border: 1px solid var(--line); font-size: 11px; }
+.fc-routing-intro { margin: 0 0 10px; font-size: 12px; line-height: 1.6; }
+.fc-bar input { width: 100%; padding: 7px 9px; border: 1px solid var(--line); border-radius: 7px; background: var(--card); color: var(--fg); font: inherit; font-size: 13px; }
+.fc-routing-layout { display: grid; grid-template-columns: minmax(180px, 240px) 1fr; gap: 12px; align-items: start; }
+@media (max-width: 640px) { .fc-routing-layout { grid-template-columns: 1fr; } }
+.fc-routing-providers { max-height: 70vh; overflow: auto; gap: 4px; }
+.fc-routing-provider { display: flex; align-items: center; gap: 8px; width: 100%; text-align: left; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); color: var(--fg); cursor: pointer; font: inherit; font-size: 13px; }
+.fc-routing-provider:hover { border-color: var(--accent); }
+.fc-routing-provider.active { border-color: var(--accent); background: rgba(79,140,255,.12); }
+.fc-routing-provider .fc-routing-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fc-routing-provider .fc-routing-id { display: block; font-size: 11px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fc-routing-detail { min-width: 0; display: grid; gap: 10px; }
+.fc-routing-card { padding: 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--card); }
+.fc-routing-title { font-size: 15px; font-weight: 600; margin: 0; word-break: break-word; }
+.fc-routing-sub { font-size: 11px; color: var(--muted); margin: 2px 0 10px; word-break: break-all; }
+.fc-routing-badge { display: inline-block; flex: 0 0 auto; padding: 1px 7px; border-radius: 999px; border: 1px solid var(--line); font-size: 11px; color: var(--muted); white-space: nowrap; }
+.fc-routing-badge.node { color: #1a7f37; border-color: rgba(26,127,55,.5); }
+.fc-routing-badge.direct { color: var(--accent); border-color: rgba(79,140,255,.5); }
+.fc-routing-badge.global { color: #b8860b; border-color: rgba(184,134,11,.5); }
+.fc-routing-badge.pending { color: #b8860b; border-color: rgba(184,134,11,.5); }
+.fc-routing-badge.custom { color: var(--muted); }
+.fc-routing-controls { display: grid; grid-template-columns: minmax(110px, .9fr) minmax(120px, 1fr) minmax(130px, 1.1fr); gap: 8px; align-items: end; }
+.fc-routing-badge.group { color: #7c3aed; border-color: rgba(124,58,237,.45); }
+@media (max-width: 520px) { .fc-routing-controls { grid-template-columns: 1fr; } }
+.fc-routing-controls label { display: grid; gap: 4px; font-size: 12px; color: var(--muted); min-width: 0; }
+.fc-routing-controls select { width: 100%; padding: 7px 9px; border: 1px solid var(--line); border-radius: 7px; background: var(--card); color: var(--fg); font: inherit; font-size: 13px; }
+.fc-routing-controls select:disabled { opacity: .55; }
+.fc-routing-models { display: grid; gap: 8px; }
+.fc-routing-model { padding: 9px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); display: grid; gap: 8px; }
+.fc-routing-model-head { display: flex; align-items: center; gap: 8px; }
+.fc-routing-model-name { flex: 1; min-width: 0; font-size: 13px; font-weight: 500; word-break: break-all; }
+.fc-routing-empty { padding: 14px; text-align: center; font-size: 12px; color: var(--muted); }
+.fc-routing-note { font-size: 11px; color: var(--muted); margin-top: 6px; line-height: 1.5; }
 .fc-foot { margin-top: 18px; font-size: 11px; color: var(--muted); text-align: center; }

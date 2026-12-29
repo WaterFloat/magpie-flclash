@@ -4,6 +4,8 @@
   let S = {};
   let busy = false;
   let curGroup = '';
+  let curRoutingProvider = '';
+  let routingRenderKey = '';
 
   function loadState() {
     return new Promise((resolve, reject) => {
@@ -104,7 +106,402 @@
     renderProfiles();
     renderNodes();
     renderCurrentNodes();
+    renderRouting();
     $('logs').textContent = (st.logs || []).join('\n') || '暂无日志';
+  }
+
+  const ROUTING_LABELS = {
+    provider: {
+      default: '默认（不接管 / 恢复原值）',
+      direct: '直连',
+      global: '跟随全局',
+      group: '分组',
+      node: '节点',
+    },
+    model: {
+      default: '默认（跟随供应商）',
+      direct: '直连',
+      global: '跟随全局',
+      group: '分组',
+      node: '节点',
+    },
+  };
+  const ROUTING_BADGES = {
+    default: '默认',
+    direct: '直连',
+    global: '全局',
+    group: '分组',
+    node: '节点',
+    custom: '自定义',
+  };
+
+  function routingBadgeText(info) {
+    if (info.pending) {
+      const suffix = info.pendingReason === 'missing' ? ' · 分组或节点缺失'
+        : info.pendingReason === 'unavailable' ? ' · 配置无法确认'
+        : ' · 待核心启动';
+      return routingBadgeBody(info) + suffix;
+    }
+    return routingBadgeBody(info);
+  }
+
+  function routingBadgeBody(info) {
+    if (info.kind === 'group') return '分组 · ' + (info.group || info.node || '跟随当前');
+    if (info.kind === 'node') return '节点 · ' + (info.group ? info.group + ' / ' : '') + (info.node || '跟随当前');
+    return ROUTING_BADGES[info.kind] || info.kind || '默认';
+  }
+
+  function routingChoiceFor(info) {
+    return ['default', 'direct', 'global', 'group', 'node'].includes(info.kind) ? info.kind : 'custom';
+  }
+
+  function renderRouting() {
+    const r = S.routing;
+    const warn = $('routingWarn');
+    if (!r) {
+      warn.hidden = false;
+      warn.textContent = '分流配置尚未就绪（等待宿主返回状态）。';
+      $('routingProviders').innerHTML = '';
+      $('routingDetail').innerHTML = '';
+      routingRenderKey = '';
+      return;
+    }
+    const search = ($('routingSearch').value || '').trim().toLowerCase();
+    const providers = Array.isArray(r.providers) ? r.providers : [];
+    const key = JSON.stringify(r) + '|' + curRoutingProvider + '|' + search;
+    if (key === routingRenderKey) return;
+    routingRenderKey = key;
+
+    const notes = [];
+    if (r.error) notes.push(r.error);
+    if (r.profileError) notes.push('当前配置解析失败：' + r.profileError);
+    if (r.providersError) notes.push(r.providersError);
+    if (r.settingsError) notes.push(r.settingsError);
+    if (!r.coreRunning) notes.push('核心未运行：分组/节点绑定的条目已自动回退为原值，启动核心后会自动重新绑定。');
+    else if (!r.coreReady) notes.push('核心正在启动：分组/节点绑定的条目会在核心就绪后自动绑定。');
+    if (r.nodesKnown === false && !r.profileError && r.activeProfileId) notes.push('当前配置的节点来自 proxy-providers，无法按分组或节点名绑定，只能选择默认 / 直连 / 跟随全局。');
+    if (!r.activeProfileId && !r.profileError) notes.push('尚未选择配置：绑定分组/节点前请先在「配置」中添加并启用一个配置。');
+    if (Array.isArray(r.missing) && r.missing.length) notes.push('当前配置缺少分组或节点：' + r.missing.join('、'));
+    warn.hidden = notes.length === 0;
+    warn.textContent = notes.join(' ');
+
+    const box = $('routingProviders');
+    const scrollTop = box.scrollTop;
+    box.innerHTML = '';
+    const filtered = providers.filter((p) => {
+      if (!search) return true;
+      return (p.name || '').toLowerCase().includes(search) || p.id.toLowerCase().includes(search);
+    });
+    if (providers.length === 0) {
+      box.innerHTML = '<div class="fc-routing-empty">没有读到供应商列表。</div>';
+      $('routingDetail').innerHTML = '';
+      return;
+    }
+    if (!curRoutingProvider || !providers.some((p) => p.id === curRoutingProvider)) {
+      curRoutingProvider = (filtered[0] || providers[0]).id;
+    }
+    for (const p of filtered) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'fc-routing-provider' + (p.id === curRoutingProvider ? ' active' : '');
+      btn.dataset.providerId = p.id;
+      const text = document.createElement('span');
+      text.className = 'fc-routing-name';
+      const name = document.createElement('span');
+      name.textContent = p.name || p.id;
+      const id = document.createElement('span');
+      id.className = 'fc-routing-id';
+      id.textContent = p.id;
+      text.appendChild(name);
+      text.appendChild(id);
+      btn.appendChild(text);
+      const badge = document.createElement('span');
+      badge.className = 'fc-routing-badge ' + routingChoiceFor(p) + (p.pending ? ' pending' : '');
+      badge.textContent = routingBadgeText(p);
+      btn.appendChild(badge);
+      btn.addEventListener('click', () => {
+        curRoutingProvider = p.id;
+        routingRenderKey = '';
+        renderRouting();
+      });
+      box.appendChild(btn);
+    }
+    box.scrollTop = scrollTop;
+    if (filtered.length === 0) {
+      const empty = document.createElement('div');
+      empty.className = 'fc-routing-empty';
+      empty.textContent = '没有匹配的供应商。';
+      box.appendChild(empty);
+    }
+    const selected = filtered.find((p) => p.id === curRoutingProvider) || filtered[0] || null;
+    renderRoutingDetail(selected, r);
+  }
+
+  function routingGroupNodes(r, group) {
+    const nodes = r.groupNodes && typeof r.groupNodes === 'object' && !Array.isArray(r.groupNodes) ? r.groupNodes : null;
+    if (!nodes || !group || !Array.isArray(nodes[group])) return [];
+    return nodes[group].slice();
+  }
+
+  function routingGroupsFor(r, info) {
+    const groups = Array.isArray(r.groups) ? r.groups.slice() : [];
+    if (info && info.group && !groups.includes(info.group)) groups.unshift(info.group);
+    return groups;
+  }
+
+  function routingControls(kind, target, r, info) {
+    const wrap = document.createElement('div');
+    wrap.className = 'fc-routing-controls';
+    const choiceLabel = document.createElement('label');
+    choiceLabel.textContent = kind === 'provider' ? '供应商级代理' : '模型级代理';
+    const choiceSel = document.createElement('select');
+    const labels = ROUTING_LABELS[kind];
+    const currentChoice = routingChoiceFor(info);
+    const known = r.nodesKnown !== false;
+    const configuredGroups = Array.isArray(r.groups) ? r.groups : [];
+    const levelAvailable = known && configuredGroups.length > 0;
+    if (currentChoice === 'custom') {
+      const custom = document.createElement('option');
+      custom.value = 'custom';
+      custom.disabled = true;
+      custom.selected = true;
+      custom.textContent = '当前：自定义（' + (info.custom || '未识别') + '）';
+      choiceSel.appendChild(custom);
+    }
+    for (const value of ['default', 'direct', 'global', 'group', 'node']) {
+      const opt = document.createElement('option');
+      opt.value = value;
+      opt.textContent = labels[value];
+      if ((value === 'group' || value === 'node') && !levelAvailable) opt.disabled = true;
+      choiceSel.appendChild(opt);
+    }
+    if (currentChoice !== 'custom') choiceSel.value = currentChoice;
+
+    const groupLabel = document.createElement('label');
+    groupLabel.textContent = '一级 · 分组';
+    const groupSel = document.createElement('select');
+    const groups = routingGroupsFor(r, info);
+    if (!levelAvailable) {
+      const opt = document.createElement('option');
+      opt.value = '';
+      opt.textContent = known
+        ? '当前配置没有可用分组'
+        : (!r.activeProfileId ? '尚未选择配置' : (r.profileError ? '配置解析失败' : '节点来自订阅，无法按分组绑定'));
+      groupSel.appendChild(opt);
+      if (info.group) {
+        const missingOpt = document.createElement('option');
+        missingOpt.value = info.group;
+        missingOpt.disabled = true;
+        missingOpt.textContent = info.group + '（当前配置缺失）';
+        groupSel.appendChild(missingOpt);
+        groupSel.value = info.group;
+      }
+    } else {
+      const opt = document.createElement('option');
+      opt.value = '';
+      opt.textContent = '选择分组…';
+      groupSel.appendChild(opt);
+      for (const name of groups) {
+        const o = document.createElement('option');
+        o.value = name;
+        if (!configuredGroups.includes(name)) {
+          o.disabled = true;
+          o.textContent = name + '（当前配置缺失）';
+        } else o.textContent = name;
+        groupSel.appendChild(o);
+      }
+      if (info.group) groupSel.value = info.group;
+    }
+
+    const nodeLabel = document.createElement('label');
+    nodeLabel.textContent = '二级 · 节点';
+    const nodeSel = document.createElement('select');
+    const fillNodes = () => {
+      nodeSel.innerHTML = '';
+      const group = groupSel.value || info.group || '';
+      const nodes = routingGroupNodes(r, group);
+      const first = document.createElement('option');
+      first.value = '';
+      first.textContent = group ? '请选择二级节点' : '请先选择分组';
+      nodeSel.appendChild(first);
+      for (const name of nodes) {
+        const o = document.createElement('option');
+        o.value = name;
+        o.textContent = name;
+        nodeSel.appendChild(o);
+      }
+      if (info.node) nodeSel.value = info.node;
+    };
+    fillNodes();
+    const syncLevelEnabled = () => {
+      const on = choiceSel.value === 'group' || choiceSel.value === 'node';
+      groupSel.disabled = !levelAvailable || !on;
+      nodeSel.disabled = !levelAvailable || choiceSel.value !== 'node' || !groupSel.value;
+    };
+    syncLevelEnabled();
+
+    const apply = (choice, explicitGroup, explicitNode) => {
+      if (busy) {
+        banner('正在处理上一个操作，请稍候…');
+        routingRenderKey = '';
+        renderRouting();
+        return;
+      }
+      const group = explicitGroup !== undefined ? explicitGroup : groupSel.value;
+      const node = explicitNode !== undefined ? explicitNode : nodeSel.value;
+      if (choice === 'group' || choice === 'node') {
+        if (!group) {
+          banner('请先在「一级 · 分组」中选择分组');
+          choiceSel.value = currentChoice === 'custom' ? 'custom' : currentChoice;
+          return;
+        }
+        if (choice === 'node' && !node) {
+          banner('请先在「二级 · 节点」中选择节点');
+          choiceSel.value = currentChoice === 'custom' ? 'custom' : currentChoice;
+          return;
+        }
+      }
+      const payload = kind === 'provider'
+        ? { id: target.id, choice, group: (choice === 'group' || choice === 'node') ? group : undefined, node: choice === 'node' ? node : undefined }
+        : { providerId: target.providerId, model: target.model, choice, group: (choice === 'group' || choice === 'node') ? group : undefined, node: choice === 'node' ? node : undefined };
+      const cmd = kind === 'provider' ? 'routing.setProvider' : 'routing.setModel';
+      Promise.resolve(send(cmd, payload)).finally(() => {
+        routingRenderKey = '';
+        renderRouting();
+      });
+    };
+    groupSel.addEventListener('change', () => {
+      fillNodes();
+      syncLevelEnabled();
+      const choice = choiceSel.value;
+      if (choice === 'group' && groupSel.value) apply('group', groupSel.value, '');
+      else if (choice === 'node' && groupSel.value) {
+        if (nodeSel.value) apply('node', groupSel.value, nodeSel.value);
+        else nodeSel.focus();
+      }
+    });
+    choiceSel.addEventListener('change', () => {
+      syncLevelEnabled();
+      const choice = choiceSel.value;
+      if (choice === 'group') {
+        if (groupSel.value) apply('group', groupSel.value, '');
+        else if (levelAvailable) groupSel.focus();
+        return;
+      }
+      if (choice === 'node') {
+        if (groupSel.value && nodeSel.value) apply('node', groupSel.value, nodeSel.value);
+        else if (levelAvailable) (groupSel.value ? nodeSel : groupSel).focus();
+        return;
+      }
+      apply(choice);
+    });
+    nodeSel.addEventListener('change', () => {
+      if (choiceSel.value !== 'node' || !groupSel.value || !nodeSel.value) return;
+      apply('node', groupSel.value, nodeSel.value);
+    });
+    choiceLabel.appendChild(choiceSel);
+    groupLabel.appendChild(groupSel);
+    nodeLabel.appendChild(nodeSel);
+    wrap.appendChild(choiceLabel);
+    wrap.appendChild(groupLabel);
+    wrap.appendChild(nodeLabel);
+    return wrap;
+  }
+
+  function routingInfoLine(info) {
+    const parts = [];
+    if (info.pending) {
+      parts.push(info.pendingReason === 'missing'
+        ? '已暂停：分组或节点不在当前配置中，现使用原值。'
+        : info.pendingReason === 'unavailable'
+          ? '已暂停：当前配置的节点无法预先确认（如使用 proxy-providers），现使用原值。'
+          : '已暂停：核心未运行，现使用原值；核心启动后自动恢复绑定。');
+    }
+    if (info.managed && info.original) {
+      const orig = info.original.had ? (info.original.value || '（空）') : '（未设置）';
+      parts.push('接管前原值：' + orig);
+    } else if (info.kind === 'custom') {
+      parts.push('由 Magpie 自身或其他方式设置，本插件不会覆盖；选择下方选项即可接管。');
+    } else if (info.kind === 'default') {
+      parts.push('未被本插件接管。');
+    }
+    return parts.join(' ');
+  }
+
+  function renderRoutingDetail(provider, r) {
+    const box = $('routingDetail');
+    box.innerHTML = '';
+    if (!provider) {
+      box.innerHTML = '<div class="fc-routing-card fc-routing-empty">请选择一个供应商。</div>';
+      return;
+    }
+    const card = document.createElement('div');
+    card.className = 'fc-routing-card';
+    const title = document.createElement('h3');
+    title.className = 'fc-routing-title';
+    title.textContent = provider.name || provider.id;
+    const sub = document.createElement('div');
+    sub.className = 'fc-routing-sub';
+    sub.textContent = 'ID：' + provider.id + (provider.off ? ' · 已停用' : '') + (provider.managed ? ' · 由本插件接管' : '');
+    card.appendChild(title);
+    card.appendChild(sub);
+    card.appendChild(routingControls('provider', { id: provider.id }, r, provider));
+    const info = routingInfoLine(provider);
+    if (info) {
+      const note = document.createElement('div');
+      note.className = 'fc-routing-note';
+      note.textContent = info;
+      card.appendChild(note);
+    }
+    box.appendChild(card);
+
+    const models = Array.isArray(provider.models) ? provider.models : [];
+    const mcard = document.createElement('div');
+    mcard.className = 'fc-routing-card';
+    const mtitle = document.createElement('h3');
+    mtitle.className = 'fc-routing-title';
+    mtitle.textContent = '模型级代理（' + models.length + '）';
+    const msub = document.createElement('div');
+    msub.className = 'fc-routing-sub';
+    msub.textContent = '仅覆盖本供应商下的单个模型；未单独设置的模型沿用供应商级设置。';
+    mcard.appendChild(mtitle);
+    mcard.appendChild(msub);
+    if (models.length === 0) {
+      const empty = document.createElement('div');
+      empty.className = 'fc-routing-empty';
+      empty.textContent = '该供应商没有内联模型列表。';
+      mcard.appendChild(empty);
+    } else {
+      const list = document.createElement('div');
+      list.className = 'fc-routing-models';
+      for (const m of models) {
+        const row = document.createElement('div');
+        row.className = 'fc-routing-model';
+        const head = document.createElement('div');
+        head.className = 'fc-routing-model-head';
+        const name = document.createElement('span');
+        name.className = 'fc-routing-model-name';
+        name.textContent = m.model;
+        name.title = m.key;
+        const badge = document.createElement('span');
+        badge.className = 'fc-routing-badge ' + routingChoiceFor(m) + (m.pending ? ' pending' : '');
+        badge.textContent = routingBadgeText(m);
+        head.appendChild(name);
+        head.appendChild(badge);
+        row.appendChild(head);
+        row.appendChild(routingControls('model', { providerId: provider.id, model: m.model }, r, m));
+        const line = routingInfoLine(m);
+        if (line) {
+          const note = document.createElement('div');
+          note.className = 'fc-routing-note';
+          note.textContent = line;
+          row.appendChild(note);
+        }
+        list.appendChild(row);
+      }
+      mcard.appendChild(list);
+    }
+    box.appendChild(mcard);
   }
 
   function renderCurrentNodes() {
@@ -256,7 +653,7 @@
   document.querySelectorAll('.fc-tab').forEach((b) => b.addEventListener('click', () => {
     document.querySelectorAll('.fc-tab').forEach((x) => x.classList.toggle('active', x === b));
     document.querySelectorAll('.fc-tabpane').forEach((p) => p.classList.toggle('active', p.id === 'tab-' + b.dataset.tab));
-    if (b.dataset.tab === 'logs') send('status');
+    if (b.dataset.tab === 'logs' || b.dataset.tab === 'routing') send('status');
   }));
   document.querySelectorAll('#modeSeg button').forEach((b) => b.addEventListener('click', () => send('settings.update', { mode: b.dataset.mode })));
   $('takeOver').addEventListener('change', (e) => send('settings.update', { takeOverMagpie: e.target.checked }));
@@ -267,6 +664,12 @@
     send('profiles.add', { url, content, name }).then(() => { $('pfUrl').value = ''; $('pfContent').value = ''; $('pfName').value = ''; });
   });
   $('groupSelect').addEventListener('change', (e) => { curGroup = e.target.value; renderNodes(); });
+  $('routingSearch').addEventListener('input', () => { routingRenderKey = ''; renderRouting(); });
+  $('routingReset').addEventListener('click', () => {
+    if (busy) { banner('正在处理上一个操作，请稍候…'); return; }
+    if (!confirm('恢复所有由本插件接管的供应商/模型代理为接管前的原值？')) return;
+    send('routing.restore').then(() => { routingRenderKey = ''; renderRouting(); });
+  });
   $('testGroup').addEventListener('click', async () => {
     if (busy) return;
     const btn = $('testGroup');

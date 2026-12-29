@@ -27,6 +27,7 @@
     <button type="button" class="fc-tab active" data-tab="overview">概览</button>
     <button type="button" class="fc-tab" data-tab="profiles">配置</button>
     <button type="button" class="fc-tab" data-tab="nodes">节点</button>
+    <button type="button" class="fc-tab" data-tab="routing">分流绑定</button>
     <button type="button" class="fc-tab" data-tab="logs">日志</button>
   </nav>
 
@@ -79,15 +80,16 @@
       <p class="fc-note" id="proxyLine">Magpie 代理：—</p>
       <p class="fc-note">关闭"接管"会恢复你原来的 Magpie 代理设置，不影响其他插件。</p>
       <details class="fc-help">
-        <summary>只想让部分供应商走代理？</summary>
+        <summary>只想让部分供应商或模型走代理？</summary>
         <div class="fc-help-body">
-          <p>不必全局接管。在 Magpie「供应商」页编辑某个供应商，「连接 → 代理」选 <b>自定义</b>，填 <code>http://127.0.0.1:18090</code> 并保存；其余供应商保持「全局代理」或「直连」。</p>
-          <p>配合方式二选一：</p>
+          <p>打开 <b>分流绑定</b> 页签：左侧选供应商，右侧可分别设置 <b>供应商级</b> 与 <b>模型级</b> 代理。优先级：模型级 &gt; 供应商级 &gt; 全局。</p>
           <ul>
-            <li>取消本页「接管」，全局代理即直连，只给需要的供应商填自定义地址。</li>
-            <li>或保持「接管」，只给需要直连的供应商单独选「直连」。</li>
+            <li><b>默认</b>：不接管；已由本插件接管过的条目会恢复接管前的原值。</li>
+            <li><b>直连</b>：该供应商/模型不走代理。</li>
+            <li><b>跟随全局</b>：使用 Magpie 当前的全局代理（本页「接管」开启时即本插件核心）。</li>
+            <li><b>指定节点</b>：由本插件核心为所选节点开一个仅监听 127.0.0.1 的本地端口，只给该供应商/模型使用。</li>
           </ul>
-          <p class="fc-note">这是供应商级设置，同一供应商下的多个账号共用一个代理。选「自定义」后本插件核心须保持运行（端口 18090），否则该供应商请求会失败。</p>
+          <p class="fc-note">「指定节点」依赖本插件核心运行：核心停止时相关条目自动回退为原值，核心恢复后自动重新绑定。若供应商下配置了账号/Key 级代理，它会覆盖供应商级设置。</p>
         </div>
       </details>
     </div>
@@ -110,6 +112,19 @@
     </div>
     <div id="groupHint" class="fc-group-hint"></div>
     <div id="nodeList" class="fc-list"></div>
+  </section>
+
+  <section id="tab-routing" class="fc-tabpane">
+    <div id="routingWarn" class="fc-group-hint auto" hidden></div>
+    <p class="fc-note fc-routing-intro">按供应商或模型指定出口。默认表示不接管（已接管的条目恢复接管前的原值）；「指定节点」由本插件核心提供仅本机可见的端口，核心停止时会自动回退并在恢复后重新绑定。</p>
+    <div class="fc-bar">
+      <label>筛选供应商 <input type="text" id="routingSearch" placeholder="搜索名称或 ID"></label>
+      <button type="button" class="fc-btn" id="routingReset" title="恢复所有由本插件接管的供应商/模型代理为接管前的原值">恢复全部默认</button>
+    </div>
+    <div class="fc-routing-layout">
+      <div id="routingProviders" class="fc-list fc-routing-providers"></div>
+      <div id="routingDetail" class="fc-routing-detail"></div>
+    </div>
   </section>
 
   <section id="tab-logs" class="fc-tabpane">

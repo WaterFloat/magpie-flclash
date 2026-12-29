@@ -95,6 +95,7 @@ async function snapshot(app, last, error, cmdId) {
     status: await app.status().catch(() => ({})),
     profiles: await app.dispatch('profiles.list').catch(() => ({ activeId: null, profiles: [] })),
     proxies: await app.dispatch('proxies.list').catch(() => ({ running: false, groups: [] })),
+    routing: await app.routingSnapshot().catch(() => null),
     last: last ?? null,
     error: error ?? '',
   }
